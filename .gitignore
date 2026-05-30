@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# CatBoost training artifacts
+catboost_info/
+
+# Extracted dataset (kept zipped in repo)
+dataset/
+
+# Logs
+*.log
+nohup.out
