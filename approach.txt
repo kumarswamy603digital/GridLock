@@ -56,11 +56,27 @@ FEATURE ENGINEERING
 
 MODEL
 -----
-- Weighted ensemble of LightGBM + CatBoost (XGBoost evaluated but received zero weight
-  after validation). Ensemble weights chosen on the cross-day holdout.
-- Boosting round counts calibrated on an in-distribution split (the early-morning
-  holdout under-counts useful rounds). Predictions clipped to [0, 1].
-- Final model trained on ALL training data, then predicts the test set.
+- Weighted ensemble: LightGBM (0.7) + CatBoost (0.3).
+- Predictions clipped to [0, 1]. Final model trained on ALL training data.
+
+TUNING (v2) - validated on a faithful "daytime" holdout
+-------------------------------------------------------
+Because the test is day-49 DAYTIME, we validate by predicting the day-48 DAYTIME block
+(10:15-13:45) from the remaining (non-daytime day-48 + day-49) rows. This proxy tracks the
+real leaderboard score very closely (proxy ~0.89 matched the first submission's 0.8947).
+
+Analysis showed R2 is dominated by a few high-demand points (the top 5% of points hold
+~68% of total variance: highways and 4-5 lane roads). Tuning that improved the daytime
+proxy from ~0.89 to ~0.90:
+  - target-encoding smoothing reduced from m=20 to m=5 (less shrinkage of high-demand
+    locations; seen geohashes are well-estimated so low m is safe);
+  - higher tree capacity + lower regularization (num_leaves=255, min_data_in_leaf=10,
+    lambda_l1=0, lambda_l2=0.1) so the model fits the high-variance tail better.
+
+We also rigorously tested geohash x time-of-day features (exact (geohash, timestamp)
+profile; Gaussian time-smoothed profile; geohash x hour / x 2-3h buckets). ALL of them
+*degraded* cross-day accuracy: day-to-day noise at the (geohash, time) level does not
+transfer, whereas the geohash MEAN is stable. They were therefore excluded.
 
 OUTPUT
 ------
@@ -76,7 +92,7 @@ REPRODUCE
 NOTE ON A "PERFECT 100"
 -----------------------
 Score 100 requires R2 = 1.0, i.e. demand being a deterministic function of the inputs.
-It is not - there is irreducible day-to-day and within-cell variation, and even an
-in-distribution model caps around 0.95 R2. This solution is engineered to be robust and
-leakage-free and should score roughly 89-93 on the day-49 daytime test, rather than
-overfitting to chase an unattainable perfect score.
+It is not - there is irreducible day-to-day and within-cell variation. An in-distribution
+upper bound is ~0.95 R2, and the faithful cross-day daytime proxy sits at ~0.90. This
+solution is engineered to be robust and leakage-free and targets ~90 on the day-49 daytime
+test, rather than overfitting to chase an unattainable perfect score.

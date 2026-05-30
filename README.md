@@ -57,10 +57,17 @@ Strongest signals: `geohash` (location), `RoadType` (Highway >> Street >> Reside
 and `NumberofLanes` (4-5 lanes >> 1-3). Weather/Landmarks/Temperature are weak.
 
 ### Model
-- Weighted ensemble of **LightGBM + CatBoost** (XGBoost was also evaluated but received
-  zero weight after validation). Weights chosen on the cross-day holdout.
-- Boosting round counts calibrated on an in-distribution split (the early-morning holdout
-  under-counts useful rounds). Predictions are clipped to `[0, 1]`.
+- Weighted ensemble of **LightGBM (0.7) + CatBoost (0.3)**, predictions clipped to `[0, 1]`,
+  trained on all data.
+- **Tuned for the high-demand tail** (the top 5% of points hold ~68% of total variance):
+  target-encoding smoothing lowered to `m=5`, higher tree capacity and lower regularization
+  (`num_leaves=255`, `min_data_in_leaf=10`). This lifted the faithful daytime validation
+  proxy from ~0.89 to ~0.90.
+
+### Validation
+We validate by predicting the day-48 **daytime** block (10:15-13:45) from the remaining
+rows - a faithful mirror of the test (day-49 daytime). This proxy tracked the leaderboard
+closely (proxy ~0.89 matched the first submission's 0.8947).
 
 ### On the "perfect 100" target
 A score of exactly 100 requires `R2 = 1.0`, i.e. demand being a deterministic function of
